@@ -556,6 +556,18 @@ jobs:
           echo "Version:   $MARKETING_VERSION"
           echo "Build:     $BUILD_NUMBER"
 
+          # Guideline 2.3: do not include platform branding in the on-device name.
+          for key in CFBundleDisplayName CFBundleName; do
+            /usr/libexec/PlistBuddy -c "Set :$key Engine Simulator" "$INFO_PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :$key string Engine Simulator" "$INFO_PLIST"
+            actual_name="$(/usr/libexec/PlistBuddy -c "Print :$key" "$INFO_PLIST")"
+            echo "$key: $actual_name"
+            if [ "$actual_name" != "Engine Simulator" ]; then
+              echo "ERROR: Incorrect on-device app name."
+              exit 1
+            fi
+          done
+
           /usr/libexec/PlistBuddy \
             -c "Set :CFBundleIdentifier $BUNDLE_ID" \
             "$INFO_PLIST"
@@ -1104,6 +1116,16 @@ jobs:
 
           test -f "$CHECK_PLIST"
 
+          # Verify the actual signed IPA before sending it to Apple.
+          for key in CFBundleDisplayName CFBundleName; do
+            actual_name="$(/usr/libexec/PlistBuddy -c "Print :$key" "$CHECK_PLIST")"
+            echo "Packaged $key: $actual_name"
+            if [ "$actual_name" != "Engine Simulator" ]; then
+              echo "ERROR: IPA contains an incorrect on-device app name."
+              exit 1
+            fi
+          done
+
           IPA_VERSION="$(
             /usr/libexec/PlistBuddy \
               -c "Print :CFBundleShortVersionString" \
@@ -1131,7 +1153,7 @@ jobs:
           fi
 
           echo
-          echo "✅ IPA version/build verified before upload."
+          echo "✅ IPA name/version/build verified before upload."
 
       - name: "[93%] Configure App Store Connect authentication"
         env:
